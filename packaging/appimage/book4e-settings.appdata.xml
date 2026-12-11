@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.book4e.Settings</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Galaxy Book settings</name>
+  <summary>Samsung Settings-style tray app for the Galaxy Book4 Edge on Linux</summary>
+  <description>
+    <p>Tray icon, settings window and Samsung-style pop-ups for the Samsung Galaxy Book4 Edge:
+    camera block, microphone mute, performance modes, fan speed, keyboard light and battery
+    information. Needs the samsung-galaxybook-ec driver from the linux-book4e project.
+    Bundles Python {{ python-fullversion }} and PySide6.</p>
+  </description>
+  <launchable type="desktop-id">book4e-settings.desktop</launchable>
+  <url type="homepage">https://github.com/LightNutria2140/book4e-settings</url>
+  <provides>
+    <binary>python{{ python-version }}</binary>
+  </provides>
+</component>

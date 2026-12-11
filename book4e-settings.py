@@ -716,8 +716,9 @@ class App(QApplication):
 def main():
     bus = QDBusConnection.sessionBus()
     if bus.isConnected() and bus.interface().isServiceRegistered(APP_ID).value():
-        # already running: bring its window up
-        QDBusInterface(APP_ID, DBUS_PATH, APP_ID, bus).call("Activate")
+        # already running: bring its window up (a second autostart stays quiet)
+        if "--hidden" not in sys.argv:
+            QDBusInterface(APP_ID, DBUS_PATH, APP_ID, bus).call("Activate")
         return
     app = App(sys.argv)
     api = DBusApi(app)

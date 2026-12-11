@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Galaxy Book settings
+Comment=Camera block, microphone, performance modes, keyboard light and battery for the Galaxy Book4 Edge
+Exec=book4e-settings
+Icon=book4e-settings
+Categories=Settings;HardwareSettings;Qt;
+Keywords=samsung;galaxy;camera;keyboard;battery;fan;
+Terminal=false

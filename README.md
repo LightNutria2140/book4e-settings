@@ -17,6 +17,32 @@ Battery charge limits are only shown, never changed.
 
 ## Install
 
+**AppImage (any distribution):** download `book4e-settings-*-aarch64.AppImage`
+(x86_64 also available) from the
+[releases](https://github.com/LightNutria2140/book4e-settings/releases), then
+
+```
+chmod +x book4e-settings-*.AppImage
+./book4e-settings-*.AppImage
+```
+
+It bundles Python and PySide6, so nothing else needs installing. To have it
+start in the tray at login, add it in your desktop's autostart settings with
+`--hidden`.
+
+**Fedora package:** download `book4e-settings-*.noarch.rpm` from the
+[releases](https://github.com/LightNutria2140/book4e-settings/releases), then
+
+```
+sudo dnf install ./book4e-settings-*.noarch.rpm
+```
+
+It puts `book4e-settings` in `/usr/bin`, adds "Galaxy Book settings" to the app
+menu and starts it hidden in the tray at every login (log out and in, or start
+it from the menu). `sudo dnf remove book4e-settings` undoes it.
+
+**Without the package** (any distribution, just for your user):
+
 ```
 bash install-settings-app.sh install     # as your user, no sudo
 ```
@@ -66,3 +92,19 @@ Samsung Windows files on this laptop's own Windows partition, copied read-only:
 The findings went into the `samsung-galaxybook-ec` kernel driver in the
 linux-book4e repo; this app reads what that driver exposes. No Samsung files
 are included in either repo.
+
+## Building the packages
+
+```
+bash packaging/appimage/build-appimage.sh   # AppImage for this machine's architecture, in dist/
+sudo dnf install rpm-build desktop-file-utils
+bash packaging/build-rpm.sh                 # RPMs, in dist/
+```
+
+Publishing a release on GitHub (tag such as `v0.1.0`) runs
+`.github/workflows/release.yml`, which builds the AppImages (x86_64 and aarch64)
+and the RPM and attaches them to the release.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).
