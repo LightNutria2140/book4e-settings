@@ -1,32 +1,48 @@
-# Builds the downloads. On a published GitHub release (tag like v0.1.0) the AppImages and
-# the RPM are attached to that release; "Run workflow" builds them as artifacts only.
+# Builds the downloads. On a published GitHub release (tag like 1.0) the AppImages and the
+# RPM are attached to that release. "Run workflow" builds them again; give it a release tag
+# to attach them to that existing release, or leave it empty for artifacts only.
+# The build machines are Ubuntu because GitHub provides those; the AppImages run on any
+# distribution with glibc 2.34+ (x86_64) / 2.39+ (aarch64), as PySide6 itself needs.
 name: Release
 
 on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to attach the files to (empty: artifacts only)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
 
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
 jobs:
   appimage:
     strategy:
+      fail-fast: false
       matrix:
-        runner: [ubuntu-22.04, ubuntu-22.04-arm]   # x86_64 and aarch64
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]   # x86_64 and aarch64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
 
       - name: Build AppImage
-        run: bash packaging/appimage/build-appimage.sh ${{ github.event.release.tag_name }}
+        run: bash packaging/appimage/build-appimage.sh $TAG
 
       - name: Attach to the release
-        if: github.event_name == 'release'
+        if: env.TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/*.AppImage --repo "${{ github.repository }}"
+        run: gh release upload "$TAG" dist/*.AppImage --clobber --repo "${{ github.repository }}"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -40,18 +56,18 @@ jobs:
       - name: Install build tools
         run: dnf -y install rpm-build desktop-file-utils git tar gh
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Build RPM
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          bash packaging/build-rpm.sh ${{ github.event.release.tag_name }}
+          bash packaging/build-rpm.sh $TAG
 
       - name: Attach to the release
-        if: github.event_name == 'release'
+        if: env.TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/*.noarch.rpm --repo "${{ github.repository }}"
+        run: gh release upload "$TAG" dist/*.noarch.rpm --clobber --repo "${{ github.repository }}"
 
       - uses: actions/upload-artifact@v4
         with:

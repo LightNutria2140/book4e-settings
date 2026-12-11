@@ -1,5 +1,5 @@
 Name:           book4e-settings
-Version:        0.1.0
+Version:        1.0
 Release:        1%{?dist}
 Summary:        Samsung Settings-style tray app for the Galaxy Book4 Edge
 License:        MIT
@@ -50,6 +50,6 @@ desktop-file-validate %{buildroot}%{_sysconfdir}/xdg/autostart/io.github.book4e.
 %config(noreplace) %{_sysconfdir}/xdg/autostart/io.github.book4e.Settings.desktop
 
 %changelog
-* Fri Dec 11 2026 LightNutria2140 <LightNutria2140@users.noreply.github.com> - 0.1.0-1
+* Fri Dec 11 2026 LightNutria2140 <LightNutria2140@users.noreply.github.com> - 1.0-1
 - First package: tray app, pop-ups, camera block, mic mute, performance modes,
   fan speed, keyboard light, battery info

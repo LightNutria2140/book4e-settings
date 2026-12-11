@@ -14,8 +14,10 @@ PY=3.12
 OUT=$ROOT/dist/book4e-settings-$VER-$ARCH.AppImage
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 
+echo "== building book4e-settings $VER for $ARCH with $(python3 --version)"
 python3 -m venv "$T/venv"
 "$T/venv/bin/pip" install -q python-appimage
+echo "== bundling Python $PY + PySide6 (python-appimage)"
 cd "$T"
 "$T/venv/bin/python-appimage" build app "$ROOT/packaging/appimage" \
 	-l manylinux2014_$ARCH -p $PY -n book4e-settings --no-packaging \
@@ -25,6 +27,7 @@ D=$(find "$T" -maxdepth 1 -type d -name '*-'"$ARCH" | head -1)
 [ -n "$D" ] && [ -x "$D/AppRun" ] || { echo "no AppDir built"; exit 1; }
 mv "$D" "$T/AppDir"; D=$T/AppDir
 
+echo "== trimming unused Qt parts"
 # ---- drop the parts of Python/Qt the app does not use (about 2/3 of the size)
 SP=$D/opt/python$PY/lib/python$PY/site-packages
 P=$SP/PySide6
@@ -51,6 +54,7 @@ done
 "$D/usr/bin/python$PY" -sE -c 'import PySide6.QtWidgets, PySide6.QtDBus, PySide6.QtSvg; print("   bundled PySide6", PySide6.__version__)'
 
 # ---- pack
+echo "== packing the AppImage"
 AT=$(ls -d "$HOME"/.cache/python-appimage/bin/.appimagetool-*"$ARCH"/AppRun 2>/dev/null | head -1)
 [ -x "$AT" ] || { echo "appimagetool not found in python-appimage's cache"; exit 1; }
 mkdir -p "$ROOT/dist"
