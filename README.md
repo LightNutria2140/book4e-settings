@@ -15,6 +15,10 @@ line of text).
 
 Battery charge limits are only shown, never changed.
 
+**Fn+F1** (the Samsung Settings key) opens the window, as on Windows. That needs the
+key service from linux-book4e's `fn-f10/` and its EC driver; the installer and the
+package register the app with D-Bus so the key also starts it when it isn't running.
+
 ## Install
 
 **AppImage (any distribution):** download `book4e-settings-*-aarch64.AppImage`

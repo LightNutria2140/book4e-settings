@@ -38,6 +38,10 @@ sed -e 's|^Exec=.*|Exec=book4e-settings --hidden|' -e '$a X-GNOME-Autostart-enab
     io.github.book4e.Settings.desktop \
     > %{buildroot}%{_sysconfdir}/xdg/autostart/io.github.book4e.Settings.desktop
 
+install -d %{buildroot}%{_datadir}/dbus-1/services
+printf '[D-BUS Service]\nName=io.github.book4e.Settings\nExec=%{_bindir}/book4e-settings\n' \
+    > %{buildroot}%{_datadir}/dbus-1/services/io.github.book4e.Settings.service
+
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/io.github.book4e.Settings.desktop
 desktop-file-validate %{buildroot}%{_sysconfdir}/xdg/autostart/io.github.book4e.Settings.desktop
@@ -47,6 +51,7 @@ desktop-file-validate %{buildroot}%{_sysconfdir}/xdg/autostart/io.github.book4e.
 %doc README.md
 %{_bindir}/book4e-settings
 %{_datadir}/applications/io.github.book4e.Settings.desktop
+%{_datadir}/dbus-1/services/io.github.book4e.Settings.service
 %config(noreplace) %{_sysconfdir}/xdg/autostart/io.github.book4e.Settings.desktop
 
 %changelog
