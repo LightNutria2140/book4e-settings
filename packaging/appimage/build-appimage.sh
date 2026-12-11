@@ -17,10 +17,30 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 echo "== building book4e-settings $VER for $ARCH with $(python3 --version)"
 python3 -m venv "$T/venv"
 "$T/venv/bin/pip" install -q python-appimage
+# The Python base image. python-appimage would look it up with an anonymous GitHub API
+# call, which GitHub's own build machines often get refused (shared rate limit); use the
+# workflow's token when there is one.
+echo "== fetching the Python $PY base image"
+AUTH=(); [ -n "${GITHUB_TOKEN:-}" ] && AUTH=(-H "Authorization: Bearer $GITHUB_TOKEN")
+curl -fsSL "${AUTH[@]}" -o "$T/release.json" \
+	"https://api.github.com/repos/niess/python-appimage/releases/tags/python$PY"
+BASEURL=$(python3 - "$T/release.json" "$ARCH" <<'PY'
+import json, re, sys
+rel = json.load(open(sys.argv[1]))
+pat = re.compile(r"^python[0-9.]+-cp[0-9]+-cp[0-9]+-manylinux2014_" + sys.argv[2] + r"\.AppImage$")
+urls = [a["browser_download_url"] for a in rel["assets"] if pat.match(a["name"])]
+print(urls[0] if urls else "")
+PY
+)
+[ -n "$BASEURL" ] || { echo "no manylinux2014_$ARCH base image for Python $PY"; exit 1; }
+echo "   ${BASEURL##*/}"
+BASE=$T/${BASEURL##*/}	# python-appimage reads the version from this name
+curl -fsSL -o "$BASE" "$BASEURL"; chmod +x "$BASE"
+
 echo "== bundling Python $PY + PySide6 (python-appimage)"
 cd "$T"
 "$T/venv/bin/python-appimage" build app "$ROOT/packaging/appimage" \
-	-l manylinux2014_$ARCH -p $PY -n book4e-settings --no-packaging \
+	-b "$BASE" -l manylinux2014_$ARCH -p $PY -n book4e-settings --no-packaging \
 	-x "$ROOT/book4e-settings.py" "$ROOT/LICENSE"
 # python-appimage names the folder after the menu name ("Galaxy Book settings-<arch>")
 D=$(find "$T" -maxdepth 1 -type d -name '*-'"$ARCH" | head -1)
