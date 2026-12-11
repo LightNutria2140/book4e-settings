@@ -55,8 +55,10 @@ done
 
 # ---- pack
 echo "== packing the AppImage"
-AT=$(ls -d "$HOME"/.cache/python-appimage/bin/.appimagetool-*"$ARCH"/AppRun 2>/dev/null | head -1)
-[ -x "$AT" ] || { echo "appimagetool not found in python-appimage's cache"; exit 1; }
+# --no-packaging skips appimagetool, so fetch it (a fresh machine has no cache)
+"$T/venv/bin/python-appimage" install appimagetool
+AT=$("$T/venv/bin/python-appimage" which appimagetool)
+[ -x "$AT" ] || { echo "appimagetool not available ($AT)"; exit 1; }
 mkdir -p "$ROOT/dist"
 ARCH=$ARCH "$AT" --no-appstream "$D" "$OUT" >/dev/null
 ls -la "$OUT"
