@@ -1,5 +1,5 @@
 # Builds the downloads. On a published GitHub release (tag like 1.0) the AppImages and the
-# RPM are attached to that release. "Run workflow" builds them again; give it a release tag
+# RPM are attached to that release, with the udev rules as a file for AppImage users. "Run workflow" builds them again; give it a release tag
 # to attach them to that existing release, or leave it empty for artifacts only.
 # The build machines are Ubuntu because GitHub provides those; the AppImages run on any
 # distribution with glibc 2.34+ (x86_64) / 2.39+ (aarch64), as PySide6 itself needs.
@@ -65,7 +65,7 @@ jobs:
     container: fedora:latest
     steps:
       - name: Install build tools
-        run: dnf -y install rpm-build desktop-file-utils git tar gh
+        run: dnf -y install rpm-build desktop-file-utils systemd-rpm-macros git tar gh
 
       - uses: actions/checkout@v5
 
@@ -78,7 +78,7 @@ jobs:
         if: env.TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" dist/*.noarch.rpm --clobber --repo "${{ github.repository }}"
+        run: gh release upload "$TAG" dist/*.noarch.rpm udev/70-book4e-settings.rules --clobber --repo "${{ github.repository }}"
 
       - uses: actions/upload-artifact@v4
         with:

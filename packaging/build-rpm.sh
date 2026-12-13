@@ -1,10 +1,10 @@
 #!/bin/bash
 # Build the noarch RPM from the files git tracks (working-tree versions) into dist/.
-#   bash packaging/build-rpm.sh [version]     needs: sudo dnf install rpm-build desktop-file-utils
+#   bash packaging/build-rpm.sh [version]     needs: sudo dnf install rpm-build desktop-file-utils systemd-rpm-macros
 # With a version (e.g. from a release tag "v0.2.0"), the spec's Version is replaced for this build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-command -v rpmbuild >/dev/null || { echo "needs rpmbuild: sudo dnf install rpm-build desktop-file-utils"; exit 1; }
+command -v rpmbuild >/dev/null || { echo "needs rpmbuild: sudo dnf install rpm-build desktop-file-utils systemd-rpm-macros"; exit 1; }
 VER=${1:-$(awk '/^Version:/{print $2}' packaging/book4e-settings.spec)}; VER=${VER#v}
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 mkdir -p "$T"/{SOURCES,SPECS,BUILD,RPMS,SRPMS} dist

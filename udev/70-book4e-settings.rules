@@ -1,0 +1,10 @@
+# Galaxy Book4 Edge: administrators (group wheel) may change these two settings of the
+# samsung-galaxybook-ec driver without sudo, which the Galaxy Book settings app needs.
+# TEST{0020}: only while the group can't write yet, not again at every battery update.
+
+# fan and performance mode
+ACTION!="remove", SUBSYSTEM=="i2c", DRIVER=="samsung-galaxybook-ec", TEST=="performance_mode", TEST{0020}!="performance_mode", RUN+="/usr/bin/chgrp wheel /sys%p/performance_mode", RUN+="/usr/bin/chmod 0664 /sys%p/performance_mode"
+
+# where the battery stops charging. Not only "add": the kernel drops a battery's add
+# event, so the first one is "change".
+ACTION!="remove", SUBSYSTEM=="power_supply", KERNEL=="samsung-galaxybook-battery", TEST=="charge_control_end_threshold", TEST{0020}!="charge_control_end_threshold", RUN+="/usr/bin/chgrp wheel /sys%p/charge_control_end_threshold", RUN+="/usr/bin/chmod 0664 /sys%p/charge_control_end_threshold"
