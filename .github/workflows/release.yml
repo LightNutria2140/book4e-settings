@@ -1,8 +1,10 @@
-# Builds the downloads. On a published GitHub release (tag like 1.0) the AppImages and the
-# RPM are attached to that release, with the udev rules as a file for AppImage users. "Run workflow" builds them again; give it a release tag
-# to attach them to that existing release, or leave it empty for artifacts only.
-# The build machines are Ubuntu because GitHub provides those; the AppImages run on any
-# distribution with glibc 2.34+ (x86_64) / 2.39+ (aarch64), as PySide6 itself needs.
+# Builds the downloads. On a published GitHub release (tag like 1.0) the AppImage and the
+# RPM are attached to that release, with the udev rules as a file for AppImage users.
+# "Run workflow" builds them again; give it a release tag to attach them to that existing
+# release, or leave it empty for artifacts only.
+# Only aarch64: the Galaxy Book4 Edge is an ARM laptop. The build machine is Ubuntu because
+# GitHub provides that; the AppImage runs on any distribution with glibc 2.39+, as PySide6
+# itself needs.
 name: Release
 
 on:
@@ -23,11 +25,7 @@ env:
 
 jobs:
   appimage:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]   # x86_64 and aarch64
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v5
 
@@ -65,7 +63,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: appimage-${{ matrix.runner }}
+          name: appimage-aarch64
           path: dist/*.AppImage
 
   rpm:

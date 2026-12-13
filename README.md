@@ -63,7 +63,7 @@ package register the app with D-Bus so the key also starts it when it isn't runn
 ## Install
 
 **AppImage (any distribution):** download `book4e-settings-*-aarch64.AppImage`
-(x86_64 also available) from the
+from the
 [releases](https://github.com/LightNutria2140/book4e-settings/releases), then
 
 ```
@@ -163,7 +163,7 @@ bash packaging/build-rpm.sh                 # RPMs, in dist/
 ```
 
 Publishing a release on GitHub (tag such as `v0.1.0`) runs
-`.github/workflows/release.yml`, which builds the AppImages (x86_64 and aarch64)
+`.github/workflows/release.yml`, which builds the AppImage (aarch64)
 and the RPM and attaches them to the release.
 
 ## Licence
