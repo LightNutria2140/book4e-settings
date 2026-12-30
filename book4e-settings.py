@@ -121,6 +121,34 @@ def is_dark(widget):
     return widget.palette().color(QPalette.Window).lightness() < 128
 
 
+# App appearance: "system" follows the desktop's Qt palette; "light" and "dark" give the
+# whole app (window, menus, pop-ups) a palette of its own, for desktops such as Hyprland
+# whose Qt palette is always light.
+THEMES = [("system", "System"), ("light", "Light"), ("dark", "Dark")]
+
+
+def theme_palette(dark, system):
+    """A light or dark palette in the app's colours, with the desktop's accent."""
+    c = colors(dark)
+    p = QPalette(system)
+    for group in (QPalette.Active, QPalette.Inactive, QPalette.Disabled):
+        off = group == QPalette.Disabled
+        text = QColor(c["off"] if off else c["text"])
+        for role, col in ((QPalette.Window, c["page"]), (QPalette.Base, c["card"]),
+                          (QPalette.AlternateBase, c["hover"]), (QPalette.Button, c["fill"]),
+                          (QPalette.ToolTipBase, c["card"]), (QPalette.Light, c["hover"]),
+                          (QPalette.Midlight, c["fill"]), (QPalette.Mid, c["off"]),
+                          (QPalette.Dark, c["rail"]), (QPalette.Shadow, "#000000")):
+            p.setColor(group, role, QColor(col))
+        for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText,
+                     QPalette.ToolTipText):
+            p.setColor(group, role, text)
+        p.setColor(group, QPalette.PlaceholderText, QColor(c["sub"]))
+        p.setColor(group, QPalette.BrightText, QColor("#FFFFFF" if dark else "#000000"))
+        p.setColor(group, QPalette.HighlightedText, QColor(c["on_accent"]))
+    return p
+
+
 # ---------------------------------------------------------------- display colours
 # Windows has four colour modes for this screen, made of ICC profiles that let the
 # desktop's colours fill a chosen range: the whole panel, P3, Adobe RGB or sRGB. KWin does
@@ -546,6 +574,7 @@ def contrast(a, b):
 
 
 ICONS = {   # 24 x 24, drawn with a line of 1.6
+    "theme": "M15 4 A8.5 8.5 0 1 0 20 15 A7 7 0 0 1 15 4 Z",
     "home": "M4 11 L12 4 L20 11 V19.5 H14.5 V14 H9.5 V19.5 H4 Z",
     "display": "M3 5 H21 V16 H3 Z M12 16 V19.5 M8 19.5 H16",
     "auto": "M12 3.5 L14 10 L20.5 12 L14 14 L12 20.5 L10 14 L3.5 12 L10 10 Z",
@@ -1300,9 +1329,20 @@ class Window(QWidget):
         for key, text in self.PARTS[1:]:
             self.nav[key] = Row(key, text, opens=True)
             self.nav[key].clicked.connect(lambda _=False, k=key: self.open_part(k))
+        self.theme_choices = Choices(THEMES)
+        self.theme_choices.show_value(self.app.theme)
+        self.theme_choices.chosen.connect(self.set_theme)
+        theme_row = Row("theme", "Appearance", self.theme_choices)
         model = read("/sys/firmware/devicetree/base/model", "").rstrip("\x00")
         return self.page(model.removeprefix("Samsung ") or "Galaxy Book", card,
-                         Group(*self.nav.values()))
+                         Group(*self.nav.values()), Group(theme_row))
+
+    def set_theme(self, theme):
+        self.app.set_theme(theme)
+        self.theme_choices.show_value(self.app.theme)
+        self.settings["appearance"] = self.app.theme
+        save_settings(self.settings)
+        self.apply_style()
 
     def page_display(self):
         card = QFrame()
@@ -1436,6 +1476,12 @@ class Window(QWidget):
             #choice:checked {{ background: {c["accent"]}; color: {c["on_accent"]}; }}
             #choice:focus {{ border-color: {c["accent_line"]}; }}
             #choice:disabled {{ color: {c["off"]}; background: {c["fill"]}; }}
+            QScrollBar:vertical {{ background: {c["page"]}; width: 10px; margin: 2px; }}
+            QScrollBar::handle:vertical {{ background: {c["fill"]}; border-radius: 3px;
+                min-height: 32px; }}
+            QScrollBar::handle:vertical:hover {{ background: {c["off"]}; }}
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: none; }}
         """)
 
     # ---- show / hide
@@ -1643,8 +1689,26 @@ class Window(QWidget):
         self.mode_sub.setText("Fn+F11 switches to the next mode." +
                               ("" if os.access(f, os.W_OK) else
                                " Changing it here needs this app's udev rules."))
-        if self.mode_last is not None and mode != self.mode_last:
+        first = self.mode_last is None
+        saved = self.settings.get("performance_mode")
+        if first and saved in MODES and saved != mode and os.access(f, os.W_OK):
+            # The driver starts in balanced at every boot; put back the last choice,
+            # as Samsung Settings does on Windows.
+            try:
+                with open(f, "w") as fh:
+                    fh.write(saved)
+                mode = read(f) or mode
+            except OSError as e:
+                print("could not restore the performance mode:", e, file=sys.stderr)
+            if mode == saved:
+                self.mode_btns[mode].setChecked(True)
+                self.nav["performance"].put(MODES[mode][0])
+                self.facts["mode"].setText(MODES[mode][0])
+                self.app.popup.show_message(MODES[mode][2], MODES[mode][0] + " mode")
+        elif not first and mode != self.mode_last:
             self.app.popup.show_message(MODES[mode][2], MODES[mode][0] + " mode")
+            self.settings["performance_mode"] = mode    # remembered for the next start
+            save_settings(self.settings)
         self.mode_last = mode
 
     def refresh_fan(self):
@@ -1883,6 +1947,9 @@ class App(QApplication):
         self.setApplicationName("Galaxy Book settings")
         self.setDesktopFileName("io.github.book4e.Settings")
         self.setQuitOnLastWindowClosed(False)
+        self.system_palette = QPalette(self.palette())
+        self.theme = "system"
+        self.set_theme(load_settings().get("appearance", "system"))
         self.popup = Popup()
         self.window = Window(self)
 
@@ -1901,6 +1968,19 @@ class App(QApplication):
         self.tray.activated.connect(self.tray_clicked)
         self.tray.show()
         self.window.cam_timer.start()
+
+    def set_theme(self, theme):
+        if theme not in dict(THEMES):
+            theme = "system"
+        if theme == self.theme == "system":
+            return          # keep following the desktop's palette as it changes
+        self.theme = theme
+        if theme == "system":
+            self.setPalette(self.system_palette)
+        else:
+            self.setPalette(theme_palette(theme == "dark", self.system_palette))
+        for w in self.allWidgets():     # pick the colours up in custom painting too
+            w.update()
 
     def tray_clicked(self, reason):
         if reason == QSystemTrayIcon.Trigger:
