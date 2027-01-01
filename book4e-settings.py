@@ -26,6 +26,7 @@ import shutil
 import socket
 import struct
 import subprocess
+import time
 import sys
 
 from PySide6.QtCore import (ClassInfo, QEasingCurve, QEvent, QObject, QPointF, QProcess,
@@ -315,6 +316,15 @@ def auto_mode(app_name):
     """The mode Auto uses for a window's app name."""
     words = set(re.split(r"[^a-z0-9]+", app_name.lower()))
     return next((mode for mode, apps in AUTO_APPS.items() if words & apps), "native")
+
+
+def run(args, timeout=2):
+    """subprocess.run that gives up after `timeout` s (a hung PipeWire or D-Bus service must
+    not freeze the app); a failed or timed-out program reads as an empty failed result."""
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    except (subprocess.TimeoutExpired, OSError):
+        return subprocess.CompletedProcess(args, 1, "", "")
 
 
 def command(*args):
@@ -1746,8 +1756,12 @@ class Window(QWidget):
         """True = muted, False = not muted, None = no microphone."""
         if not shutil.which("wpctl"):
             return None
-        r = subprocess.run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"],
-                           capture_output=True, text=True)
+        if time.monotonic() < getattr(self, "mic_skip_until", 0):
+            return None     # PipeWire didn't answer just now; don't wait on it again yet
+        started = time.monotonic()
+        r = run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"])
+        if r.returncode != 0 and time.monotonic() - started >= 1.9:
+            self.mic_skip_until = time.monotonic() + 30
         if r.returncode != 0 or "Volume" not in r.stdout:
             return None
         return "MUTED" in r.stdout
@@ -1850,8 +1864,7 @@ class Window(QWidget):
     def refresh_drivers(self):
         ec = os.path.isdir(BATTERY)
         hot = "Samsung Galaxy Book EC hotkeys" in read("/proc/bus/input/devices", "")
-        svc = subprocess.run(["systemctl", "is-active", "book4e-camera-block-key.service"],
-                             capture_output=True, text=True).stdout.strip() == "active"
+        svc = run(["systemctl", "is-active", "book4e-camera-block-key.service"]).stdout.strip() == "active"
         limit = charge_limit() is not None
         led = os.path.exists(CAM_LED)
         self.drv["ec"].describe("Working, with Fn keys." if hot else
@@ -1880,7 +1893,7 @@ class Window(QWidget):
         proc.deleteLater()
 
     def set_mic_mute(self, on):
-        subprocess.run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "1" if on else "0"])
+        run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "1" if on else "0"])
         self.app.popup.show_message("microphone-sensitivity-muted" if on else
                                     "audio-input-microphone",
                                     "Microphone muted" if on else "Microphone on")
@@ -1890,11 +1903,10 @@ class Window(QWidget):
         if upower_set_kbd(v):       # UPower also tells KDE
             ok, err = True, ""
         else:
-            r = subprocess.run(["busctl", "call", "org.freedesktop.login1",
-                                "/org/freedesktop/login1/session/auto",
-                                "org.freedesktop.login1.Session", "SetBrightness",
-                                "ssu", "leds", KBD_LED, str(v)],
-                               capture_output=True, text=True)
+            r = run(["busctl", "call", "org.freedesktop.login1",
+                     "/org/freedesktop/login1/session/auto",
+                     "org.freedesktop.login1.Session", "SetBrightness",
+                     "ssu", "leds", KBD_LED, str(v)])
             ok, err = r.returncode == 0, r.stderr
         if ok:
             self.kbd_level = v
@@ -1919,9 +1931,8 @@ def ec_irq_count():
 
 def upower_kbd_path():
     """UPower's object for the EC keyboard light (UPower may list others too)."""
-    r = subprocess.run(UPOWER + ["/org/freedesktop/UPower", "org.freedesktop.UPower",
-                                 "EnumerateKbdBacklights"],
-                       capture_output=True, text=True)
+    r = run(UPOWER + ["/org/freedesktop/UPower", "org.freedesktop.UPower",
+                      "EnumerateKbdBacklights"])
     for tok in r.stdout.split():
         tok = tok.strip('"')
         if "samsung_galaxybook" in tok:
@@ -1934,9 +1945,8 @@ def upower_set_kbd(v):
     path = upower_kbd_path()
     if not path:
         return False
-    r = subprocess.run(UPOWER + [path, "org.freedesktop.UPower.KbdBacklight",
-                                 "SetBrightness", "i", str(v)],
-                       capture_output=True, text=True)
+    r = run(UPOWER + [path, "org.freedesktop.UPower.KbdBacklight",
+                      "SetBrightness", "i", str(v)])
     return r.returncode == 0
 
 
